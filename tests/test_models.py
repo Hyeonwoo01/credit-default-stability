@@ -32,7 +32,7 @@ def test_points_add_up_to_the_score_of_a_loan(loans):
 def test_scorecard_drops_weak_variables_and_reversed_coefficients(loans):
     card = models.Scorecard().fit(*loans)
     names = {variable.name for variable in card.variables}
-    assert "fico" in names and "upb" not in names
+    assert "fico" in names and "upb_ratio" not in names
     assert (card.coefficients <= 0).all()
 
 

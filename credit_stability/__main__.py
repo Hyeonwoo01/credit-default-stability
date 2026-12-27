@@ -73,7 +73,7 @@ def run_final(opened: bool) -> None:
     validation = json.loads(chosen.read_text(encoding="utf-8"))
     forecast = backtest.run(backtest.Loans(pl.read_parquet(DATA)), *c.FINAL, validation["params"])
     rows, summary = _score(forecast, validation["decile_edges"])
-    decision = evaluate.decide(forecast, rows, summary)
+    decision = evaluate.decide(rows, summary)
     _save("final", forecast, rows, {"params": validation["params"], "summary": summary, "decision": decision})
     print(f"채택: {c.METHODS[decision['adopted']]}")
 
@@ -94,8 +94,8 @@ def _save(name: str, forecast: backtest.Forecast, rows: list[dict], report: dict
     }
     (RESULTS / f"{name}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     for method, values in report["summary"].items():
-        gini, kept, ece = values["gini_mean"], values["kept_default_rate"], values["ece"]
-        print(f"{c.METHODS[method]}: Gini {gini:.4f}, 20% 거절 뒤 부도율 {kept:.3%}, ECE {ece:.5f}")
+        gini, kept, brier = values["gini_mean"], values["kept_default_rate"], values["brier"]
+        print(f"{c.METHODS[method]}: Gini {gini:.4f}, 20% 거절 뒤 부도율 {kept:.3%}, Brier {brier:.6f}")
     print(f"결과를 {RESULTS} 폴더에 저장했습니다.")
 
 

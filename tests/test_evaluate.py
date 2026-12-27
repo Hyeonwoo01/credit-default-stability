@@ -4,7 +4,6 @@ from scipy.special import expit
 
 from credit_stability import config as c
 from credit_stability import evaluate
-from credit_stability import metrics as m
 from credit_stability.backtest import Forecast
 
 
@@ -21,7 +20,7 @@ def forecast(**models: tuple[float, float]) -> Forecast:
 def decide(result: Forecast) -> dict:
     edges = evaluate.decile_edges(result)
     rows = evaluate.by_quarter(result, edges)
-    return evaluate.decide(result, rows, evaluate.summarize(result, rows, edges))
+    return evaluate.decide(rows, evaluate.summarize(result, rows, edges))
 
 
 @pytest.mark.parametrize(
@@ -31,7 +30,7 @@ def decide(result: Forecast) -> dict:
         ({"scorecard": (1.2, 0), "pooled": (0.8, 0), "recent": (0.9, 0), "weighted": (0.2, 0)}, "weighted"),
         # 누적보다는 낫지만 최근 모델을 넘지 못한 경우
         ({"scorecard": (1.2, 0), "pooled": (0.8, 0), "recent": (0.2, 0), "weighted": (0.5, 0)}, "pooled"),
-        # 순위는 더 낫지만 부도율 오차가 커진 경우
+        # 순위는 더 낫지만 부도율 수준이 크게 틀린 경우
         ({"scorecard": (0.8, 0), "pooled": (0.4, 1), "recent": (0.4, 1), "weighted": (0.1, 1)}, "scorecard"),
     ],
 )
@@ -39,19 +38,20 @@ def test_complex_model_is_adopted_only_when_it_passes_every_check(models, adopte
     assert decide(forecast(**models, equal=models["weighted"]))["adopted"] == adopted
 
 
-def test_identical_models_do_not_pass():
-    result = forecast(scorecard=(0.5, 0), pooled=(0.5, 0), recent=(0.5, 0), weighted=(0.5, 0), equal=(0.5, 0))
+def test_only_the_level_check_fails_when_the_ranking_is_better_but_the_level_is_wrong():
+    models = {"scorecard": (0.8, 0), "pooled": (0.4, 1), "recent": (0.4, 1), "weighted": (0.1, 1), "equal": (0.1, 1)}
+    assert decide(forecast(**models))["comparisons"][0]["checks"] == {
+        "gini": True,
+        "kept_default_rate": True,
+        "brier": False,
+    }
+
+
+def test_the_same_model_does_not_pass_against_itself():
+    result = forecast(scorecard=(0.5, 0), recent=(0.5, 0), weighted=(0.5, 0), equal=(0.5, 0))
     result.p["pooled"] = result.p["scorecard"]
     first = decide(result)["comparisons"][0]
-    assert first["gini_difference"] == 0 and first["ece_ci95"] == [0, 0] and not first["passed"]
-
-
-def test_resampled_ece_matches_the_plain_one_without_resampling():
-    result = forecast(pooled=(0.5, 0.3))
-    every_quarter_once = np.arange(len(result.split()))[None, :]
-    assert evaluate._resampled_ece(result, "pooled", every_quarter_once)[0] == pytest.approx(
-        m.ece(result.default, result.p["pooled"])
-    )
+    assert first["gini_difference"] == 0 and not first["passed"]
 
 
 def test_quarter_table_counts_every_loan_once():

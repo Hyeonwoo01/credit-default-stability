@@ -100,11 +100,23 @@ def test_missing_files_are_named(tmp_path):
         prepare.build(tmp_path, 2001, 2001)
 
 
-def test_rate_gap_uses_the_previous_quarter(table):
-    now = c.quarter(2010, 2)
-    average = table.filter(table["quarter"] == now - 1)["rate"].mean()
-    rows = table.filter(table["quarter"] == now)
-    assert (rows["rate"] - rows["rate_gap"]).to_list() == pytest.approx([average] * rows.height, abs=1e-3)
+def test_rate_and_amount_are_compared_with_the_previous_quarter(tmp_path):
+    loans = [("F15Q10000001", 4.0, 100_000), ("F15Q10000002", 5.0, 300_000), ("F15Q20000003", 5.0, 100_000)]
+    write_zip(
+        tmp_path,
+        2015,
+        [origination_line(loan_id=loan_id, rate=rate, upb=upb) for loan_id, rate, upb in loans],
+        [performance_line(loan_id=loan_id) for loan_id, _, _ in loans],
+    )
+    table = prepare.build(tmp_path, 2015, 2015, log=lambda _: None)
+    assert table["rate_gap"].to_list() == [None, None, 0.5]
+    assert table["upb_ratio"].to_list() == [None, None, 0.5]
+
+
+def test_borrower_count_means_the_same_before_and_after_2018(tmp_path):
+    lines = [origination_line(loan_id=f"F15Q1000000{n}", borrowers=n) for n in (1, 2, 3)]
+    path = write_zip(tmp_path, 2015, lines, [performance_line(loan_id=f"F15Q1000000{n}") for n in (1, 2, 3)])
+    assert prepare.read_year(path)["borrowers"].to_list() == [1, 2, 2]
 
 
 def test_table_covers_the_planned_quarters_without_loan_ids(table):

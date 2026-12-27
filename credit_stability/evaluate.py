@@ -58,54 +58,39 @@ def summarize(forecast: Forecast, rows: list[dict], edges: dict[str, list[float]
     return summary
 
 
-def compare(forecast: Forecast, rows: list[dict], summary: dict[str, dict], simple: str, challenger: str) -> dict:
+def compare(rows: list[dict], summary: dict[str, dict], simple: str, challenger: str) -> dict:
     """challenger가 simple을 세 가지 기준에서 모두 넘는지 본다."""
     gini = _column(rows, challenger, "gini") - _column(rows, simple, "gini")
-    draws = m.resample_quarters(len(gini))
-    gini_ci = m.interval(np.nanmean(gini[draws], axis=1))
-    ece_ci = m.interval(_resampled_ece(forecast, challenger, draws) - _resampled_ece(forecast, simple, draws))
-    better, worse = summary[challenger], summary[simple]
+    interval = m.interval(np.nanmean(gini[m.resample_quarters(len(gini))], axis=1))
+    change = {name: summary[challenger][name] - summary[simple][name] for name in ("kept_default_rate", "brier")}
     checks = {
-        "gini": gini_ci[0] > 0,
-        "kept_default_rate": better["kept_default_rate"] < worse["kept_default_rate"],
-        "ece": better["ece"] <= worse["ece"],
+        "gini": interval[0] > 0,
+        "kept_default_rate": change["kept_default_rate"] < 0,
+        "brier": change["brier"] <= 0,
     }
     return {
         "simple": simple,
         "challenger": challenger,
         "gini_difference": float(np.nanmean(gini)),
-        "gini_ci95": gini_ci,
-        "kept_default_rate_difference": better["kept_default_rate"] - worse["kept_default_rate"],
-        "ece_difference": better["ece"] - worse["ece"],
-        "ece_ci95": ece_ci,
+        "gini_ci95": interval,
+        "kept_default_rate_difference": change["kept_default_rate"],
+        "brier_difference": change["brier"],
         "checks": checks,
         "passed": all(checks.values()),
     }
 
 
-def decide(forecast: Forecast, rows: list[dict], summary: dict[str, dict]) -> dict:
+def decide(rows: list[dict], summary: dict[str, dict]) -> dict:
     """단순한 쪽부터 비교한다. 시점별 모델은 그때까지 채택된 모델도 넘어야 한다."""
-    first = compare(forecast, rows, summary, "scorecard", "pooled")
+    first = compare(rows, summary, "scorecard", "pooled")
     adopted = "pooled" if first["passed"] else "scorecard"
-    rivals = [
-        compare(forecast, rows, summary, rival, "weighted") for rival in dict.fromkeys(("pooled", "recent", adopted))
-    ]
+    rivals = [compare(rows, summary, rival, "weighted") for rival in dict.fromkeys(("pooled", "recent", adopted))]
     if all(rival["passed"] for rival in rivals):
         adopted = "weighted"
     # 채택과 관계없이, 비중을 조절한 효과만 따로 본다
-    effect = compare(forecast, rows, summary, "equal", "weighted")
+    effect = compare(rows, summary, "equal", "weighted")
     return {"adopted": adopted, "comparisons": [first, *rivals], "weighting_effect": effect}
 
 
 def _column(rows: list[dict], method: str, name: str) -> np.ndarray:
     return np.array([row[name] for row in rows if row["method"] == method], dtype=float)
-
-
-def _resampled_ece(forecast: Forecast, method: str, draws: np.ndarray, bins: int = 10) -> np.ndarray:
-    """분기를 다시 뽑을 때마다 ECE를 구한다. 구간은 전체 기간에서 나눈 것을 그대로 쓴다."""
-    p, slices = forecast.p[method], forecast.split()
-    number = np.empty(len(p), dtype=int)
-    number[np.argsort(p, kind="stable")] = np.arange(len(p)) * bins // len(p)
-    gap = np.array([np.bincount(number[here], p[here] - forecast.default[here], bins) for here in slices])
-    loans = np.array([here.stop - here.start for here in slices])
-    return np.abs(gap[draws].sum(axis=1)).sum(axis=1) / loans[draws].sum(axis=1)

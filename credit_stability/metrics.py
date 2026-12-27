@@ -28,6 +28,7 @@ def ks(y: np.ndarray, p: np.ndarray) -> float:
 
 
 def brier(y: np.ndarray, p: np.ndarray) -> float:
+    """예측 부도율과 실제 결과의 차이를 제곱해 평균 낸 값. 순위와 부도율 수준을 함께 본다."""
     return float(np.mean((p - y) ** 2))
 
 

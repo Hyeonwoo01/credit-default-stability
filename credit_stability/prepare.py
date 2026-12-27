@@ -45,7 +45,7 @@ def build(raw_dir: Path, first_year: int = c.FIRST_YEAR, last_year: int = c.LAST
     for year, path in paths.items():
         years.append(read_year(path))
         log(f"{year}: 대출 {years[-1].height:,}건, 부도 {years[-1]['default'].mean():.2%}")
-    return add_rate_gap(pl.concat(years)).filter(pl.col("quarter") <= c.FINAL[1])
+    return relative_to_previous_quarter(pl.concat(years)).filter(pl.col("quarter") <= c.FINAL[1])
 
 
 def read_year(path: Path) -> pl.DataFrame:
@@ -58,7 +58,7 @@ def read_year(path: Path) -> pl.DataFrame:
         pl.col("first_payment") <= pl.col("quarter") * 3 + 3 + c.LATEST_FIRST_PAYMENT,
     )
     joined = loans.join(outcomes(history, loans), on="loan_id").sort("loan_id")  # 다시 돌려도 같은 순서가 되게 한다
-    return joined.select("quarter", *c.OUTCOMES, *_features())
+    return joined.select("quarter", *c.OUTCOMES, *_numbers(), *_codes())
 
 
 def outcomes(history: pl.DataFrame, loans: pl.DataFrame) -> pl.DataFrame:
@@ -100,12 +100,15 @@ def outcomes(history: pl.DataFrame, loans: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def add_rate_gap(loans: pl.DataFrame) -> pl.DataFrame:
-    """금리에서 직전 분기의 평균 금리를 뺀다. 같은 분기의 평균은 심사할 때 알 수 없어 쓰지 않는다."""
-    previous = loans.group_by(pl.col("quarter") + 1).agg(pl.col("rate").mean().alias("previous_rate"))
+def relative_to_previous_quarter(loans: pl.DataFrame) -> pl.DataFrame:
+    """금리와 대출 금액을 직전 분기 평균과 견준 값으로 바꾼다. 같은 분기의 평균은 심사할 때 알 수 없어 쓰지 않는다."""
+    previous = loans.group_by(pl.col("quarter") + 1).agg(pl.col("rate", "upb").mean().name.prefix("previous_"))
     return (
         loans.join(previous, on="quarter", how="left", maintain_order="left")
-        .with_columns((pl.col("rate") - pl.col("previous_rate")).cast(pl.Float32).alias("rate_gap"))
+        .with_columns(
+            (pl.col("rate") - pl.col("previous_rate")).cast(pl.Float32).alias("rate_gap"),
+            (pl.col("upb") / pl.col("previous_upb")).cast(pl.Float32).alias("upb_ratio"),
+        )
         .select("quarter", *c.OUTCOMES, *c.FEATURES)
     )
 
@@ -149,16 +152,19 @@ def _quarter() -> pl.Expr:
     return (year * 4 + pl.col("loan_id").str.slice(4, 1).cast(pl.Int32) - 1).alias("quarter")
 
 
-def _features() -> list[pl.Expr]:
-    """숫자와 글자 변수를 모두 숫자로 맞춘다. 정해 두지 않은 글자는 모름으로 보고 비워 둔다."""
-    numbers = [_number(name) for name in c.NUMERIC if name != "rate_gap"]
-    codes = [
+def _numbers() -> list[pl.Expr]:
+    """숫자 변수. 모름을 뜻하는 숫자는 비워 둔다."""
+    names = ("fico", "ltv", "cltv", "dti", "upb", "rate", "term", "mi", "units", "borrowers")
+    values = {name: pl.col(name).cast(pl.Float32, strict=False) for name in names}
+    values |= {name: values[name].replace(code, None) for name, code in MISSING.items()}
+    # 2018년 1분기까지는 2가 두 명 이상이라는 뜻이라, 그 뒤의 3명 이상도 2로 맞춘다
+    values["borrowers"] = values["borrowers"].clip(upper_bound=2)
+    return list(values.values())
+
+
+def _codes() -> list[pl.Expr]:
+    """글자 변수를 번호로 바꾼다. 정해 두지 않은 글자는 모름으로 보고 비워 둔다."""
+    return [
         pl.col(name).replace_strict({level: i for i, level in enumerate(levels)}, default=None, return_dtype=pl.Float32)
         for name, levels in c.CATEGORICAL.items()
     ]
-    return numbers + codes
-
-
-def _number(name: str) -> pl.Expr:
-    value = pl.col(name).cast(pl.Float32, strict=False)
-    return value.replace(MISSING[name], None) if name in MISSING else value

@@ -26,7 +26,8 @@ REJECT_SHARE = 0.2
 BOOTSTRAP_BLOCK, BOOTSTRAP_DRAWS = 4, 10_000
 SEED = 42
 
-NUMERIC = ("fico", "ltv", "cltv", "dti", "upb", "rate", "rate_gap", "term", "mi", "units", "borrowers")
+# 금리와 대출 금액은 해마다 크게 달라 시기를 알려 주므로, 직전 분기 평균과 견준 값으로 바꿔 쓴다
+NUMERIC = ("fico", "ltv", "cltv", "dti", "upb_ratio", "rate_gap", "term", "mi", "units", "borrowers")
 CATEGORICAL = {
     "first_time": ("Y", "N"),
     "occupancy": ("P", "I", "S"),
