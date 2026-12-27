@@ -1,0 +1,10 @@
+# 원본 자료와 접속 정보는 올리지 않음
+data/
+*.parquet
+kaggle.json
+.env
+
+# 실행하면 생기는 파일
+__pycache__/
+.ipynb_checkpoints/
+.pytest_cache/
