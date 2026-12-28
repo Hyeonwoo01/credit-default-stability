@@ -23,32 +23,52 @@ def decide(result: Forecast) -> dict:
     return evaluate.decide(rows, evaluate.summarize(result, rows, edges))
 
 
+def scenario(scorecard, pooled, recent, equal, weighted) -> Forecast:
+    return forecast(scorecard=scorecard, pooled=pooled, recent=recent, equal=equal, weighted=weighted, random=pooled)
+
+
 @pytest.mark.parametrize(
     "models, adopted",
     [
-        # 시점별 모델이 모두를 넘는 경우
-        ({"scorecard": (1.2, 0), "pooled": (0.8, 0), "recent": (0.9, 0), "weighted": (0.2, 0)}, "weighted"),
-        # 누적보다는 낫지만 최근 모델을 넘지 못한 경우
-        ({"scorecard": (1.2, 0), "pooled": (0.8, 0), "recent": (0.2, 0), "weighted": (0.5, 0)}, "pooled"),
+        # 뒤로 갈수록 나아져서 가장 복잡한 방식까지 채택되는 경우
+        (
+            {"scorecard": (1.4, 0), "pooled": (1.0, 0), "recent": (1.0, 0), "equal": (0.6, 0), "weighted": (0.2, 0)},
+            "weighted",
+        ),
+        # 비중을 조절해도 나아지지 않아 같은 비중에서 멈추는 경우
+        (
+            {"scorecard": (1.4, 0), "pooled": (1.0, 0), "recent": (1.0, 0), "equal": (0.2, 0), "weighted": (0.6, 0)},
+            "equal",
+        ),
+        # 시점별 모델이 최근 모델을 넘지 못한 경우
+        (
+            {"scorecard": (1.4, 0), "pooled": (1.0, 0), "recent": (0.1, 0), "equal": (0.6, 0), "weighted": (0.5, 0)},
+            "pooled",
+        ),
+        # 누적 모델은 점수표만 못하지만 시점별 모델은 둘 다 넘은 경우
+        (
+            {"scorecard": (0.8, 0), "pooled": (1.2, 0), "recent": (1.2, 0), "equal": (0.2, 0), "weighted": (0.5, 0)},
+            "equal",
+        ),
         # 순위는 더 낫지만 부도율 수준이 크게 틀린 경우
-        ({"scorecard": (0.8, 0), "pooled": (0.4, 1), "recent": (0.4, 1), "weighted": (0.1, 1)}, "scorecard"),
+        (
+            {"scorecard": (0.8, 0), "pooled": (0.4, 1), "recent": (0.4, 1), "equal": (0.1, 1), "weighted": (0.1, 1)},
+            "scorecard",
+        ),
     ],
 )
-def test_complex_model_is_adopted_only_when_it_passes_every_check(models, adopted):
-    assert decide(forecast(**models, equal=models["weighted"]))["adopted"] == adopted
+def test_complex_model_is_adopted_only_when_it_beats_every_simpler_one(models, adopted):
+    assert decide(scenario(**models))["adopted"] == adopted
 
 
 def test_only_the_level_check_fails_when_the_ranking_is_better_but_the_level_is_wrong():
-    models = {"scorecard": (0.8, 0), "pooled": (0.4, 1), "recent": (0.4, 1), "weighted": (0.1, 1), "equal": (0.1, 1)}
-    assert decide(forecast(**models))["comparisons"][0]["checks"] == {
-        "gini": True,
-        "kept_default_rate": True,
-        "brier": False,
-    }
+    result = scenario(scorecard=(0.8, 0), pooled=(0.4, 1), recent=(0.4, 1), equal=(0.1, 1), weighted=(0.1, 1))
+    checks = decide(result)["comparisons"][0]["checks"]
+    assert checks == {"gini": True, "kept_default_rate": True, "brier": False}
 
 
 def test_the_same_model_does_not_pass_against_itself():
-    result = forecast(scorecard=(0.5, 0), recent=(0.5, 0), weighted=(0.5, 0), equal=(0.5, 0))
+    result = scenario(*[(0.5, 0)] * 5)
     result.p["pooled"] = result.p["scorecard"]
     first = decide(result)["comparisons"][0]
     assert first["gini_difference"] == 0 and not first["passed"]

@@ -30,16 +30,16 @@ def test_30_days_late_by_month_6_is_early(tmp_path):
 
 
 @pytest.mark.parametrize("flag", [{"assistance": "F"}, {"disaster": "Y"}])
-def test_relief_excuses_the_whole_late_spell(tmp_path, flag):
+def test_relief_leaves_the_whole_late_spell_unjudged(tmp_path, flag):
     rows = history("00", "01", "02", "03", "04", "00")
     rows[2] |= flag
-    assert label(tmp_path, rows) == {"default": 0, "early": 0, "excused": 1}
+    assert label(tmp_path, rows) == {"default": None, "early": None, "excused": 1}
 
 
 def test_a_new_late_spell_after_recovery_counts(tmp_path):
     rows = history("00", "01", "00", "00", "00", "00", "00", "01", "02", "03")
     rows[1]["disaster"] = "Y"
-    assert label(tmp_path, rows) == {"default": 1, "early": 0, "excused": 0}
+    assert label(tmp_path, rows) == {"default": 1, "early": None, "excused": 0}
 
 
 def test_relief_flag_while_paying_on_time_excuses_nothing(tmp_path):
@@ -52,7 +52,17 @@ def test_early_outcome_ignores_relief_that_came_later(tmp_path):
     """6개월이 지난 뒤에 나온 표시는 조기 연체를 정할 때 아직 모르는 정보다."""
     rows = history("00", "00", "00", "00", "01", "02", "03", "04")
     rows[7]["assistance"] = "F"
-    assert label(tmp_path, rows) == {"default": 0, "early": 1, "excused": 1}
+    assert label(tmp_path, rows) == {"default": None, "early": 1, "excused": 1}
+
+
+def test_short_delay_during_relief_is_not_default(tmp_path):
+    rows = history(*["00"] * 8, "01", "02", "00")
+    rows[9]["assistance"] = "F"
+    assert label(tmp_path, rows) == {"default": 0, "early": 0, "excused": 0}
+
+
+def test_early_outcome_is_unknown_without_records_in_the_first_6_months(tmp_path):
+    assert label(tmp_path, history(*["00"] * 12)[8:]) == {"default": 0, "early": None, "excused": 0}
 
 
 @pytest.mark.parametrize("end", [{"status": "RA"}, {"status": "02", "zero_balance": "03"}])

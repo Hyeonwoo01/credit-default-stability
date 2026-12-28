@@ -21,7 +21,7 @@ def main(argv: list[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     command = commands.add_parser("prepare", help="원본 zip을 대출별 한 줄로 합치기")
     command.add_argument("--raw", type=Path, default=Path("data/raw"), help="sample_연도.zip이 있는 폴더")
-    commands.add_parser("validate", help="검증 기간에서 설정값을 고르고 다섯 가지 방식을 확인하기")
+    commands.add_parser("validate", help="검증 기간에서 설정값을 고르고 모든 방식을 확인하기")
     command = commands.add_parser("final", help="마지막 기간 평가 (한 번만)")
     command.add_argument("--open", action="store_true", help="마지막 기간을 여는 데 동의")
     args = parser.parse_args(argv)
@@ -46,20 +46,19 @@ def run_validate() -> None:
     if (RESULTS / "final.json").exists():
         raise SystemExit("마지막 기간을 이미 열어서 설정값을 다시 고를 수 없습니다.")
     loans = backtest.Loans(pl.read_parquet(DATA))
-    trials = []
-    for params in c.GRID:
-        forecast = backtest.run(loans, *c.VALIDATION, params, methods=("pooled",), log=lambda _: None)
-        summary = _score(forecast, evaluate.decile_edges(forecast))[1]
-        trials.append(params | {"gini_mean": summary["pooled"]["gini_mean"]})
-        print(
-            f"잎 {params['num_leaves']}개, 나무 {params['num_trees']}개: 분기별 Gini 평균 {trials[-1]['gini_mean']:.4f}"
-        )
-    best = max(trials, key=lambda trial: trial["gini_mean"])
-    params = {name: best[name] for name in ("num_leaves", "num_trees")}
-    forecast = backtest.run(loans, *c.VALIDATION, params)
+    chosen, trials = {}, []
+    for model, method in c.TUNED.items():
+        scores = []
+        for params in c.GRID:
+            forecast = backtest.run(loans, *c.VALIDATION, {model: params}, methods=(method,), log=lambda _: None)
+            scores.append(_score(forecast, evaluate.decile_edges(forecast))[1][method]["gini_mean"])
+            trials.append({"model": model} | params | {"gini_mean": scores[-1]})
+            print(f"{c.METHODS[method]} {params}: 분기별 Gini 평균 {scores[-1]:.4f}")
+        chosen[model] = c.GRID[scores.index(max(scores))]
+    forecast = backtest.run(loans, *c.VALIDATION, chosen)
     edges = evaluate.decile_edges(forecast)
     rows, summary = _score(forecast, edges)
-    _save("validation", forecast, rows, {"params": params, "trials": trials, "summary": summary, "decile_edges": edges})
+    _save("validation", forecast, rows, {"params": chosen, "trials": trials, "summary": summary, "decile_edges": edges})
 
 
 def run_final(opened: bool) -> None:

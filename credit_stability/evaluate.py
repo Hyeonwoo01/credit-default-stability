@@ -81,15 +81,19 @@ def compare(rows: list[dict], summary: dict[str, dict], simple: str, challenger:
 
 
 def decide(rows: list[dict], summary: dict[str, dict]) -> dict:
-    """단순한 쪽부터 비교한다. 시점별 모델은 그때까지 채택된 모델도 넘어야 한다."""
-    first = compare(rows, summary, "scorecard", "pooled")
-    adopted = "pooled" if first["passed"] else "scorecard"
-    rivals = [compare(rows, summary, rival, "weighted") for rival in dict.fromkeys(("pooled", "recent", adopted))]
-    if all(rival["passed"] for rival in rivals):
-        adopted = "weighted"
-    # 채택과 관계없이, 비중을 조절한 효과만 따로 본다
-    effect = compare(rows, summary, "equal", "weighted")
-    return {"adopted": adopted, "comparisons": [first, *rivals], "weighting_effect": effect}
+    """단순한 후보부터 차례로 본다. 복잡한 후보는 그보다 단순한 후보를 모두 넘어야 하고,
+    시점별 LightGBM은 최근 LightGBM도 넘어야 한다.
+    """
+    candidates = tuple(c.CANDIDATES)
+    adopted, comparisons = candidates[0], []
+    for i, challenger in enumerate(candidates[1:], start=1):
+        rivals = candidates[:i] if challenger == "pooled" else (*candidates[:i], "recent")
+        results = [compare(rows, summary, rival, challenger) for rival in rivals]
+        if all(result["passed"] for result in results):
+            adopted = challenger
+        comparisons += results
+    # 채택과 관계없이, 여러 모델을 평균 낸 효과를 빼고 시기별로 나눈 효과만 따로 본다
+    return {"adopted": adopted, "comparisons": comparisons, "split_effect": compare(rows, summary, "random", "equal")}
 
 
 def _column(rows: list[dict], method: str, name: str) -> np.ndarray:

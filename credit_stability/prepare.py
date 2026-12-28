@@ -62,10 +62,11 @@ def read_year(path: Path) -> pl.DataFrame:
 
 
 def outcomes(history: pl.DataFrame, loans: pl.DataFrame) -> pl.DataFrame:
-    """월별 납입 기록에서 대출마다 부도, 조기 연체, 유예로 빠진 부도를 정한다.
+    """월별 납입 기록에서 대출마다 부도와 조기 연체를 정한다. 알 수 없으면 비워 둔다.
 
     정상 납부로 돌아올 때까지 이어진 연체를 한 묶음으로 본다. 묶음 안에 납입 유예나 재난 표시가 있으면
-    묶음 전체를 연체로 세지 않는다. 표시도 24개월(조기 연체는 6개월) 안에 나온 것만 본다.
+    형편이 나빠서 밀린 것인지 알 수 없으므로 그 연체는 판정하지 않는다. 표시도 24개월(조기 연체는 6개월)
+    안에 나온 것만 본다.
     """
     late, serious = pl.col("late_months") >= 1, pl.col("late_months") >= c.DEFAULT_STATUS
     first_months = pl.col("month") <= c.EARLY_MONTHS
@@ -94,9 +95,14 @@ def outcomes(history: pl.DataFrame, loans: pl.DataFrame) -> pl.DataFrame:
             ((serious & ~pl.col("excused")) | pl.col("lost")).any().alias("default"),
             (late & first_months & ~pl.col("excused_early")).any().alias("early"),
             (serious & pl.col("excused")).any().alias("excused"),
+            ((late & first_months & pl.col("excused_early")).any() | ~first_months.any()).alias("early_unknown"),
         )
         .with_columns(pl.col("excused") & ~pl.col("default"))
-        .with_columns(pl.col(c.OUTCOMES).cast(pl.Int8))
+        .with_columns(
+            pl.when(~pl.col("excused")).then("default").alias("default"),
+            pl.when(pl.col("early") | ~pl.col("early_unknown")).then("early").alias("early"),
+        )
+        .select("loan_id", pl.col(c.OUTCOMES).cast(pl.Int8))
     )
 
 
