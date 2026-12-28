@@ -6,7 +6,7 @@
 
 - **계획:** [실험 계획서](docs/experiment_plan.md). 자료를 열기 전에 질문, 기간, 비교할 모델, 채택 기준을 정해 먼저 올렸습니다.
 - **자료:** Freddie Mac [Single-Family Loan-Level Dataset](https://www.freddiemac.com/research/datasets/sf-loanlevel-dataset) 표본. 이용 조건에 따라 원본 자료와 대출별 표는 이 저장소에 올리지 않고, 집계한 결과만 올립니다.
-- **상태:** 검증 기간(2013–2016년)까지 실행했습니다. 마지막 기간(2017–2024년)은 아직 열지 않았습니다.
+- **상태:** 2026년 12월 28일에 마지막 기간(2017–2024년)을 한 번 평가했습니다. 미리 정한 기준에 따라 점수표를 채택했습니다. 집계한 결과는 [results](results/)에 있습니다.
 
 ## 검증 기간 결과
 

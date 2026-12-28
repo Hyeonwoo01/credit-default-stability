@@ -1,0 +1,250 @@
+{
+  "params": {
+    "pooled": {
+      "num_leaves": 2,
+      "num_trees": 100
+    },
+    "recent": {
+      "num_leaves": 8,
+      "num_trees": 50
+    },
+    "blocks": {
+      "num_leaves": 8,
+      "num_trees": 100
+    }
+  },
+  "summary": {
+    "scorecard": {
+      "gini_mean": 0.5208723576789398,
+      "gini_change_per_year": 0.006540726458856568,
+      "ks_mean": 0.44274284919013807,
+      "kept_default_rate": 0.0025918536697328697,
+      "ece": 0.0016899340059759915,
+      "brier": 0.005160929795633579,
+      "psi": 0.005674607484798049,
+      "predicted_rate": 0.003539012492663804,
+      "actual_rate": 0.005228946498639796
+    },
+    "pooled": {
+      "gini_mean": 0.5221664424256486,
+      "gini_change_per_year": 0.007590782815863663,
+      "ks_mean": 0.43826225187078893,
+      "kept_default_rate": 0.0025212309539363337,
+      "ece": 0.0020879340548966762,
+      "brier": 0.005177204670069444,
+      "psi": 0.12997615644523544,
+      "predicted_rate": 0.003351804373105,
+      "actual_rate": 0.005228946498639796
+    },
+    "equal": {
+      "gini_mean": 0.5359937723381173,
+      "gini_change_per_year": 0.00739067384952349,
+      "ks_mean": 0.4499148128375695,
+      "kept_default_rate": 0.0024717950528787584,
+      "ece": 0.0018375466046120167,
+      "brier": 0.005163863852068083,
+      "psi": 0.011971732745375791,
+      "predicted_rate": 0.0034146165734122453,
+      "actual_rate": 0.005228946498639796
+    },
+    "weighted": {
+      "gini_mean": 0.5356010220577287,
+      "gini_change_per_year": 0.007285609472052598,
+      "ks_mean": 0.4516222434333598,
+      "kept_default_rate": 0.0024859195960380658,
+      "ece": 0.0017796963194638487,
+      "brier": 0.005161959569567345,
+      "psi": 0.014050126802199893,
+      "predicted_rate": 0.003449250179175947,
+      "actual_rate": 0.005228946498639796
+    },
+    "recent": {
+      "gini_mean": 0.5268330831265552,
+      "gini_change_per_year": 0.003470171271885747,
+      "ks_mean": 0.43912961519282473,
+      "kept_default_rate": 0.00260244707710235,
+      "ece": 0.0019842331896491715,
+      "brier": 0.005173727378172335,
+      "psi": 0.12000165856295177,
+      "predicted_rate": 0.003333382210294897,
+      "actual_rate": 0.005228946498639796
+    },
+    "random": {
+      "gini_mean": 0.523709372776346,
+      "gini_change_per_year": 0.010627515701959862,
+      "ks_mean": 0.4381921644509189,
+      "kept_default_rate": 0.0024823884602482387,
+      "ece": 0.0018143807774288535,
+      "brier": 0.005167253137126861,
+      "psi": 0.03890512601364205,
+      "predicted_rate": 0.0034467197548936103,
+      "actual_rate": 0.005228946498639796
+    }
+  },
+  "decision": {
+    "adopted": "scorecard",
+    "comparisons": [
+      {
+        "simple": "scorecard",
+        "challenger": "pooled",
+        "gini_difference": 0.0012940847467087446,
+        "gini_ci95": [
+          -0.006227359437082238,
+          0.007651301469852158
+        ],
+        "kept_default_rate_difference": -7.062271579653598e-05,
+        "brier_difference": 1.6274874435865012e-05,
+        "checks": {
+          "gini": false,
+          "kept_default_rate": true,
+          "brier": false
+        },
+        "passed": false
+      },
+      {
+        "simple": "scorecard",
+        "challenger": "equal",
+        "gini_difference": 0.015121414659177471,
+        "gini_ci95": [
+          0.006247477422791257,
+          0.02402584849254455
+        ],
+        "kept_default_rate_difference": -0.00012005861685411134,
+        "brier_difference": 2.9340564345042147e-06,
+        "checks": {
+          "gini": true,
+          "kept_default_rate": true,
+          "brier": false
+        },
+        "passed": false
+      },
+      {
+        "simple": "pooled",
+        "challenger": "equal",
+        "gini_difference": 0.013827329912468727,
+        "gini_ci95": [
+          0.00899580318957202,
+          0.01892916659593048
+        ],
+        "kept_default_rate_difference": -4.943590105757536e-05,
+        "brier_difference": -1.3340818001360798e-05,
+        "checks": {
+          "gini": true,
+          "kept_default_rate": true,
+          "brier": true
+        },
+        "passed": true
+      },
+      {
+        "simple": "recent",
+        "challenger": "equal",
+        "gini_difference": 0.00916068921156194,
+        "gini_ci95": [
+          -0.002059821010756448,
+          0.01925129052401538
+        ],
+        "kept_default_rate_difference": -0.00013065202422359165,
+        "brier_difference": -9.86352610425189e-06,
+        "checks": {
+          "gini": false,
+          "kept_default_rate": true,
+          "brier": true
+        },
+        "passed": false
+      },
+      {
+        "simple": "scorecard",
+        "challenger": "weighted",
+        "gini_difference": 0.014728664378788947,
+        "gini_ci95": [
+          0.003920990111758997,
+          0.025865431086855996
+        ],
+        "kept_default_rate_difference": -0.00010593407369480397,
+        "brier_difference": 1.0297739337665132e-06,
+        "checks": {
+          "gini": true,
+          "kept_default_rate": true,
+          "brier": false
+        },
+        "passed": false
+      },
+      {
+        "simple": "pooled",
+        "challenger": "weighted",
+        "gini_difference": 0.013434579632080203,
+        "gini_ci95": [
+          0.005561083842293187,
+          0.021673081409981
+        ],
+        "kept_default_rate_difference": -3.531135789826799e-05,
+        "brier_difference": -1.52451005020985e-05,
+        "checks": {
+          "gini": true,
+          "kept_default_rate": true,
+          "brier": true
+        },
+        "passed": true
+      },
+      {
+        "simple": "equal",
+        "challenger": "weighted",
+        "gini_difference": -0.00039275028038852385,
+        "gini_ci95": [
+          -0.004758361807132998,
+          0.004599738081396917
+        ],
+        "kept_default_rate_difference": 1.412454315930737e-05,
+        "brier_difference": -1.9042825007377015e-06,
+        "checks": {
+          "gini": false,
+          "kept_default_rate": false,
+          "brier": true
+        },
+        "passed": false
+      },
+      {
+        "simple": "recent",
+        "challenger": "weighted",
+        "gini_difference": 0.008767938931173416,
+        "gini_ci95": [
+          4.625163452197984e-05,
+          0.017482915228209252
+        ],
+        "kept_default_rate_difference": -0.00011652748106428428,
+        "brier_difference": -1.176780860498959e-05,
+        "checks": {
+          "gini": true,
+          "kept_default_rate": true,
+          "brier": true
+        },
+        "passed": true
+      }
+    ],
+    "split_effect": {
+      "simple": "random",
+      "challenger": "equal",
+      "gini_difference": 0.012284399561771317,
+      "gini_ci95": [
+        0.005565448465048962,
+        0.01922441064473831
+      ],
+      "kept_default_rate_difference": -1.059340736948031e-05,
+      "brier_difference": -3.389285058778141e-06,
+      "checks": {
+        "gini": true,
+        "kept_default_rate": true,
+        "brier": true
+      },
+      "passed": true
+    }
+  },
+  "versions": {
+    "python": "3.12.16",
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.3",
+    "polars": "2.2.0",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1"
+  }
+}
